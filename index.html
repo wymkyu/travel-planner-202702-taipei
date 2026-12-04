@@ -1,1 +1,570 @@
-<meta http-equiv="refresh" content="0; url=https://script.google.com/macros/s/AKfycbzafmeD1-87X3xuKvcmZjepRhhxyavlHsqfOVu1Flq9kzlDzZnYR2Ky6cibEkBENg8/exec" />
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台北4日閨蜜旅 Planner (2027-02-25 ~ 02-28)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+    body { font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #fdf8f8; color: #2d2226; }
+    .custom-pin {
+      background-color: #9d3b52; color: white; border: 2px solid white; border-radius: 50%;
+      width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px; box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // ⬇️ 請將下面換成你嘅 Google Apps Script /exec 網址
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzafmeD1-87X3xuKvcmZjepRhhxyavlHsqfOVu1Flq9kzlDzZnYR2Ky6cibEkBENg8/exec";
+
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    const DEFAULT_STATE = {
+      stops: [
+        { id: "d1-1", day: 1, time: "09:00", name: "去程航班 · 港航 HX252（09:00 香港 → 10:45 桃園）", area: "桃園機場", cat: "放鬆", duration: 105, must: true, lat: 25.078238, lng: 121.230976, notes: "香港航空 HX252 直飛：09:00 香港起飛、10:45 抵達桃園，每人每程 23kg 寄艙行李。套票已訂購（Wynne 已付 HK$10,235）。落機後順路去桃園華泰名品城，再入西門町捷絲旅台北西門町館 check-in（三人房，3 張單人床，包早餐）。" },
+        { id: "d1-2", day: 1, time: "—", name: "桃園華泰名品城 GLORIA OUTLETS", area: "桃園", cat: "購物", duration: 180, must: true, lat: 25.014092, lng: 121.213188, notes: "落機順路掃貨，平日11:00開門。入場先拎紙本地圖，3個鐘必掃路線：一期 The Cosmetics Company Store（雅詩蘭黛集團美妝outlet）＋COACH／Michael Kors／LOEWE／CELINE → 二期 PRADA（連Miu Miu）／GUCCI／BURBERRY／Kate Spade／Tory Burch → 三期 CHARLES & KEITH／Longchamp收尾；有時間再睇 Nike／New Balance。童裝提示：嬰童區有奇哥、麗嬰房、Mothercare、Baby City，約4–5折起。" },
+        { id: "d1-3", day: 1, time: "—", name: "入住西門町＋周邊晚餐逛街", area: "西門町", cat: "購物", duration: 120, must: false, lat: 25.045077, lng: 121.509594, notes: "入住捷絲旅台北西門町館（三人房，3 張單人床，包早餐；套票已訂購）：酒店正喺西門站上面，放低行李後喺附近食晚餐、輕鬆逛下西門町。" },
+        { id: "d1-4", day: 1, time: "17:30", name: "玉如阿姨內衣 · 西門門市", area: "西門町", cat: "購物", duration: 60, must: true, lat: 25.04329, lng: 121.504174, link: "https://www.yurubra.com.tw/", notes: "成都路109號（西門站6號出口約350米），每日12:00–21:00。台灣製平價內衣，現場免費量身試穿；預約試穿時段12:00–20:00，電話 02-23712008。" },
+        { id: "d2-1", day: 2, time: "10:00", name: "新富町文化市場", area: "萬華", cat: "文青", duration: 45, must: false, lat: 25.03589, lng: 121.50194, notes: "1935年馬蹄形老市場改建（萬華三水街70號，近龍山寺站）：中央天井係標誌影相位，週二至日10:00–18:00（週一休），免費。" },
+        { id: "d2-2", day: 2, time: "11:00", name: "北門周邊古蹟散步", area: "台北車站", cat: "打卡", duration: 60, must: false, lat: 25.04777, lng: 121.51125, notes: "北門（承恩門）廣場 → 撫臺街洋樓（延平南路26號）→ 台北郵局，全部免費影相位。出發前再核實撫臺街洋樓修繕情況。" },
+        { id: "d2-3", day: 2, time: "12:00", name: "台北地下街 Y區 · 動漫玩具街", area: "台北車站", cat: "購物", duration: 30, must: false, lat: 25.04871, lng: 121.51421, notes: "Y13–Y19「台版秋葉原」— 電玩、模型公仔、扭蛋、木棉花官方周邊，好多小店只收現金，預備散紙。" },
+        { id: "d2-4", day: 2, time: "12:30", name: "京站 Q Square 行吓＋B3 輕午餐", area: "台北車站", cat: "購物", duration: 45, must: false, lat: 25.04939, lng: 121.51710, notes: "齋行唔買大件，B3美食街食個輕午餐，13:05行去台北車站捷運M3出口集合。" },
+        { id: "d2-5", day: 2, time: "13:15", name: "Trip.com 套票 E 集合 · 台北車站捷運 M3 出口", area: "台北車站", cat: "打卡", duration: 0, must: true, lat: 25.04761, lng: 121.51564, link: "https://www.trip.com/things-to-do/detail/103348246/?locale=en-US", notes: "下午場-夜九十-中文湊團（黃色制服導遊），13:30 出發。每人 US$19.46，3人 US$58.40。2027-02-25 09:00 前免費取消。" },
+        { id: "d2-6", day: 2, time: "—", name: "十分放天燈＋十分瀑布", area: "平溪", cat: "自然", duration: 150, must: true, lat: 25.044397, lng: 121.779182, link: "https://www.trip.com/things-to-do/detail/103348246/?locale=en-US", notes: "十分瀑布停留 50 分鐘；十分老街停留 1 小時放天燈（自費）。" },
+        { id: "d2-7", day: 2, time: "—", name: "九份老街", area: "九份", cat: "打卡", duration: 180, must: true, lat: 25.109726, lng: 121.84519, link: "https://www.trip.com/things-to-do/detail/103348246/?locale=en-US", notes: "2.5 小時夜遊，紅燈籠石階、芋圓、海景茶樓。完團後 20:30 於饒河街夜市解散。" },
+        { id: "d3-1", day: 3, time: "09:30", name: "阜杭豆漿 · 台式早餐", area: "中正", cat: "美食", duration: 60, must: false, lat: 25.044177, lng: 121.524839, notes: "華山市場 2 樓：厚餅夾蛋＋鹹豆漿，星期六預時間排隊。" },
+        { id: "d3-2", day: 3, time: "11:00", name: "華山1914文創園區", area: "中正", cat: "文青", duration: 120, must: false, lat: 25.044325, lng: 121.528726, notes: "舊酒廠改建：展覽、文創市集、獨立品牌快閃店。" },
+        { id: "d3-3", day: 3, time: "13:15", name: "榕錦時光生活園區", area: "大安", cat: "文青", duration: 45, must: false, lat: 25.03179, lng: 121.52443, notes: "金華街157號一帶木屋群：興波咖啡、好丘、九州鬆餅，每日11:00–20:00。" },
+        { id: "d3-4", day: 3, time: "14:15", name: "四四南村", area: "信義", cat: "文青", duration: 30, must: false, lat: 25.03163, lng: 121.56201, notes: "松勤街50號，低矮老屋同101同框影相＋好丘 Good Cho's 貝果。" },
+        { id: "d3-5", day: 3, time: "14:45", name: "台北101＋信義商圈", area: "信義", cat: "購物", duration: 90, must: true, lat: 25.03372, lng: 121.56481, notes: "微風南山、新光三越、ATT 4 FUN、遠百A13。⚠️幫人買奶瓶任務：去新光三越A8親子館買小獅王辛巴（Simba）奶瓶。午餐：鼎泰豐A4店。" },
+        { id: "d3-6", day: 3, time: "16:45", name: "赤峰街文創小店巡禮", area: "中山", cat: "購物", duration: 120, must: true, lat: 25.053784, lng: 121.519406, notes: "小器生活、PAR STORE、浮光書店、SNAPPP 寫真私館、愛手創、古著店同老屋咖啡。" },
+        { id: "d3-7", day: 3, time: "18:45", name: "中山地下街 · 誠品R79書街", area: "中山", cat: "文青", duration: 15, must: false, lat: 25.05498, lng: 121.52056, notes: "雙連站入中山地下街行去中山站，落雨都唔怕濕身。" },
+        { id: "d3-8", day: 3, time: "19:00", name: "無老鍋 · 台北中山店", area: "中山", cat: "美食", duration: 120, must: true, lat: 25.05435, lng: 121.52242, link: "https://inline.app/booking/-LDaH7X_NGlrM_Vr0Kj9", notes: "中山北路二段36-1號，人均約NT$700–800，限90分鐘。228連假必須預訂（約2026年12月尾開放線上訂位）。" },
+        { id: "d3-9", day: 3, time: "21:30", name: "寧夏夜市 · 散步食甜品", area: "大同", cat: "美食", duration: 60, must: false, lat: 25.056073, lng: 121.515341, notes: "雙連圓仔湯燒麻糬、賴記蚵仔煎、劉芋仔蛋黃芋餅。" },
+        { id: "d4-1", day: 4, time: "09:30", name: "阿宗麵線＋西門町文具藥妝掃貨", area: "西門町", cat: "購物", duration: 90, must: true, lat: 25.04333, lng: 121.50768, notes: "阿宗麵線早餐 → 久大文具 → 誠品西門3F＋B1松本清 → POYA寶雅成都店 → 屈臣氏 → 日藥本舖。" },
+        { id: "d4-2", day: 4, time: "11:30", name: "大稻埕 · 迪化街選物＋手信", area: "大同", cat: "購物", duration: 180, must: true, lat: 25.05558, lng: 121.51015, notes: "滋養製菓、有記名茶、江記華隆杏仁豬肉紙、印花樂、大春煉皂；午餐慈聖宮廟口小吃；順路拜霞海城隍廟。" },
+        { id: "d4-3", day: 4, time: "15:30", name: "返西門町拎行李 · 出發去機場", area: "西門町", cat: "放鬆", duration: 60, must: false, lat: 25.045077, lng: 121.509594, notes: "返酒店拎行李，搭機場捷運或巴士去桃園機場。" },
+        { id: "d4-4", day: 4, time: "19:20", name: "回程航班 · 港航 HX261（19:20 桃園 → 21:25 香港）", area: "桃園機場", cat: "放鬆", duration: 125, must: true, lat: 25.078238, lng: 121.230976, notes: "每人 23kg 寄艙行李，預早辦理登機。" }
+      ],
+      wishlist: [
+        { name: "光南大批發 台北許昌店", area: "台北車站", cat: "購物", notes: "許昌街40號，10:30–22:30。文具、美妝、零食、日用品成棟平價入貨。" },
+        { name: "日藥本舖 西門門市", area: "西門町", cat: "購物", notes: "西寧南路83號一帶。日系藥品、零食同限定品多。" },
+        { name: "久大文具西門店", area: "西門町", cat: "購物", notes: "中華路一段152號B1，大型文具店。" },
+        { name: "誠品生活西門店（文具選物）", area: "西門町", cat: "文青", notes: "峨嵋街54號3F，11:30–22:30，同棟B1就係松本清。" },
+        { name: "POYA 寶雅 西門成都店", area: "西門町", cat: "購物", notes: "成都路81號，藥妝掃貨第一位。" },
+        { name: "松本清 誠品西門店", area: "西門町", cat: "購物", notes: "誠品西門店B1（2026年7月開）。注意以前峨嵋街旗艦店已結業。" },
+        { name: "屈臣氏 西門町店", area: "西門町", cat: "購物", notes: "成都路15號旗艦店，同寶雅好近可以比價。" },
+        { name: "印花樂 布物（小朋友）", area: "大稻埕", cat: "文青", notes: "台灣八哥等本土圖案印布小袋、文具袋。" },
+        { name: "滋養製菓（長輩）", area: "大稻埕", cat: "美食", notes: "迪化街一段247號。禮盒「大吉大利／迎春納福」；冬季限定草莓大福要手提即日食。" },
+        { name: "江記華隆 杏仁豬肉紙（老公）", area: "大稻埕", cat: "美食", notes: "迪化街一段311號。極脆要手提唔好寄艙壓。" },
+        { name: "六月初一 8結蛋捲（小朋友）", area: "台北車站", cat: "美食", notes: "8字造型蛋捲，台北車站門市有售。" },
+        { name: "海邊走走 西門店（同事）", area: "西門町", cat: "美食", notes: "成都路39號旗艦店，花生、肉鬆愛餡蛋捲。" },
+        { name: "上信饌玉 豆塔（同事）", area: "中山", cat: "美食", notes: "中山店近雙連站，椒香口味堅果豆塔。" },
+        { name: "大春煉皂（長輩）", area: "大稻埕", cat: "購物", notes: "草本手工皂，稻米、茶葉入皂。" },
+        { name: "星球工坊 爆谷（小朋友）", area: "台北", cat: "美食", notes: "捷運商品館及門市有售。" },
+        { name: "有記名茶（長輩）", area: "大稻埕", cat: "購物", notes: "1890年百年茶行，文山包種、精焙鐵觀音。" },
+        { name: "福灣巧克力（老公）", area: "大安", cat: "購物", notes: "東豐街69號，屏東Tree-to-Bar台灣朱古力。" },
+        { name: "青鳥旅行 灌餡蛋捲（同事）", area: "台北車站", cat: "美食", notes: "誠品站前店B1，獨立分裝茶系口味。" },
+        { name: "小獅王辛巴 Simba 奶瓶（幫人買）", area: "信義", cat: "購物", notes: "Day 3 新光三越A8親子館買；後備：大樹藥局、丁丁藥局。" }
+      ],
+      checklist: [
+        { text: "預訂 Trip.com 套票 E 九份十分中文團（Day 2 · 13:15 台北車站 M3 出口集合）", done: false },
+        { text: "Trip.com 套票已訂購：港航 HX252/HX261＋捷絲旅台北西門町館（HK$10,235，Wynne 已付）", done: true },
+        { text: "將 Trip.com 訂單確認編號同酒店入住憑證截圖存低", done: true },
+        { text: "2027 年 1 月申請入台證（網簽，有效期 3 個月）", done: false },
+        { text: "確認三位朋友出世地（非香港出生又未去過台灣要預 30 工作天）", done: false },
+        { text: "出發前開通銀行卡海外提款功能", done: false },
+        { text: "買定數據 eSIM（落機即用）", done: false },
+        { text: "兌換台幣（主力去到台灣桃園機場 T2 先唱）", done: false },
+        { text: "2026 年 12 月尾訂無老鍋台北中山店（2/27 19:00 · 3 位）", done: false }
+      ],
+      expenses: [
+        { id: "exp-1", title: "Trip.com 機票＋酒店套票（3人）", currency: "HKD", amount: 10235, payer: "MK", shares: { MK: 3412, "02": 3412, SO: 3411 } }
+      ],
+      notes: "• 入台證：香港出生、持特區護照/BNO 可用免費網上網簽（2027 年 1 月先申請）。\n• 唱台幣：當地唱抵過香港，桃園機場 T2 臺灣銀行/兆豐銀行櫃枱唱，碌卡永遠揀台幣結算。\n• 交通：悠遊卡 EasyCard 必備；機場捷運普通車 A13 → A18 華泰名品城，再搭高鐵 A18 → 台北車站。\n• 上網：出發前買定 eSIM。\n• 插頭：台灣兩腳扁插（110V）。\n• 天氣：2 月尾約 14–19°C，多雨帶薄褸同縮骨遮；228 連假人多。"
+    };
+
+    const LOCAL_KEY = "taipei_planner_gh_v1";
+
+    function App() {
+      const [data, setData] = useState(() => {
+        try {
+          const cached = localStorage.getItem(LOCAL_KEY);
+          return cached ? JSON.parse(cached) : DEFAULT_STATE;
+        } catch { return DEFAULT_STATE; }
+      });
+      const [tab, setTab] = useState("itinerary");
+      const [dayFilter, setDayFilter] = useState(0);
+      const [mapDay, setMapDay] = useState(1);
+      const [syncStatus, setSyncStatus] = useState("載入雲端資料...");
+      const [showBooking, setShowBooking] = useState(false);
+
+      const [stopModal, setStopModal] = useState(null);
+      const [wishModal, setWishModal] = useState(null);
+      const [wishQuery, setWishQuery] = useState("");
+      const [wishCat, setWishCat] = useState("ALL");
+      const [newCheck, setNewCheck] = useState("");
+      const [expForm, setExpForm] = useState({ title: "", currency: "NT$", amount: "", payer: "MK", mode: "equal", MK: 0, "02": 0, SO: 0 });
+
+      const mapRef = useRef(null);
+      const leafletInstance = useRef(null);
+      const mapLayers = useRef([]);
+      const isEditingRef = useRef(false);
+
+      const fetchCloud = async () => {
+        if (!GAS_API_URL || GAS_API_URL.includes("YOUR_GOOGLE_APPS_SCRIPT")) {
+          setSyncStatus("⚠️ 請先設定 GAS_API_URL");
+          return;
+        }
+        if (isEditingRef.current) return;
+        try {
+          const res = await fetch(`${GAS_API_URL}?t=${Date.now()}`, {
+            method: "GET",
+            credentials: "omit",
+            redirect: "follow"
+          });
+          const json = await res.json();
+          if (json && json.empty) {
+            await saveCloud(data);
+          } else if (json && json.stops) {
+            setData(json);
+            localStorage.setItem(LOCAL_KEY, JSON.stringify(json));
+            setSyncStatus("🟢 已與 Google Sheet 同步");
+          }
+        } catch (err) {
+          console.error(err);
+          setSyncStatus("⚠️ 同步連線失敗");
+        }
+      };
+
+      const saveCloud = async (nextData) => {
+        setData(nextData);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(nextData));
+        if (!GAS_API_URL || GAS_API_URL.includes("YOUR_GOOGLE_APPS_SCRIPT")) return;
+        setSyncStatus("⏳ 儲存中...");
+        isEditingRef.current = true;
+        try {
+          await fetch(GAS_API_URL, {
+            method: "POST",
+            credentials: "omit",
+            redirect: "follow",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(nextData)
+          });
+          setSyncStatus("🟢 已儲存並同步");
+        } catch (err) {
+          console.error(err);
+          setSyncStatus("⚠️ 儲存失敗");
+        } finally {
+          isEditingRef.current = false;
+        }
+      };
+
+      useEffect(() => {
+        fetchCloud();
+        const timer = setInterval(fetchCloud, 8000);
+        return () => clearInterval(timer);
+      }, []);
+
+      useEffect(() => {
+        if (tab !== "maps") return;
+        setTimeout(() => {
+          if (!mapRef.current) return;
+          if (!leafletInstance.current) {
+            leafletInstance.current = L.map(mapRef.current).setView([25.047, 121.517], 13);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(leafletInstance.current);
+          }
+          const map = leafletInstance.current;
+          map.invalidateSize();
+          mapLayers.current.forEach(l => map.removeLayer(l));
+          mapLayers.current = [];
+
+          const dayStops = data.stops.filter(s => s.day === mapDay && s.lat && s.lng);
+          const latlngs = [];
+          dayStops.forEach((s, i) => {
+            const ll = [s.lat, s.lng];
+            latlngs.push(ll);
+            const icon = L.divIcon({ className: "", html: `<div class="custom-pin">${i + 1}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+            const gmapUrl = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
+            const m = L.marker(ll, { icon }).bindPopup(`<strong>${i + 1}. ${s.name}</strong><br/><span style="font-size:12px;color:#666">${s.time || ''} · ${s.area}</span><br/><a href="${gmapUrl}" target="_blank" style="color:#8e354a;font-weight:600;font-size:12px;">Google Maps 導航 ↗</a>`).addTo(map);
+            mapLayers.current.push(m);
+          });
+          if (latlngs.length > 1) {
+            const line = L.polyline(latlngs, { color: "#8e354a", weight: 3.5, opacity: 0.85, dashArray: "6, 6" }).addTo(map);
+            mapLayers.current.push(line);
+            map.fitBounds(line.getBounds(), { padding: [35, 35] });
+          } else if (latlngs.length === 1) {
+            map.setView(latlngs[0], 14);
+          }
+        }, 80);
+      }, [tab, mapDay, data.stops]);
+
+      const calcSettlement = (currency) => {
+        const members = ["MK", "02", "SO"];
+        const paid = { MK: 0, "02": 0, SO: 0 }, owed = { MK: 0, "02": 0, SO: 0 };
+        let total = 0;
+        data.expenses.filter(x => x.currency === currency).forEach(x => {
+          total += x.amount;
+          paid[x.payer] = (paid[x.payer] || 0) + x.amount;
+          members.forEach(m => { owed[m] += (x.shares[m] || 0); });
+        });
+        const net = {};
+        members.forEach(m => { net[m] = +(paid[m] - owed[m]).toFixed(2); });
+        const debtors = members.filter(m => net[m] < -0.01).map(m => ({ m, amt: -net[m] })).sort((a,b) => b.amt - a.amt);
+        const creditors = members.filter(m => net[m] > 0.01).map(m => ({ m, amt: net[m] })).sort((a,b) => b.amt - a.amt);
+        const transfers = [];
+        let i = 0, j = 0;
+        while (i < debtors.length && j < creditors.length) {
+          const payAmt = Math.min(debtors[i].amt, creditors[j].amt);
+          transfers.push(`${debtors[i].m} 需付俾 ${creditors[j].m}：${currency === 'HKD' ? 'HK$' : 'NT$'}${payAmt.toLocaleString()}`);
+          debtors[i].amt -= payAmt; creditors[j].amt -= payAmt;
+          if (debtors[i].amt < 0.01) i++;
+          if (creditors[j].amt < 0.01) j++;
+        }
+        return { total, paid, owed, transfers };
+      };
+
+      const hkdSettle = useMemo(() => calcSettlement("HKD"), [data.expenses]);
+      const twdSettle = useMemo(() => calcSettlement("NT$"), [data.expenses]);
+
+      const moveStop = (id, dir) => {
+        const idx = data.stops.findIndex(x => x.id === id);
+        const target = idx + dir;
+        if (target < 0 || target >= data.stops.length) return;
+        const next = [...data.stops];
+        [next[idx], next[target]] = [next[target], next[idx]];
+        saveCloud({ ...data, stops: next });
+      };
+
+      const catColors = { "購物": "bg-pink-100 text-pink-800", "美食": "bg-orange-100 text-orange-800", "文青": "bg-purple-100 text-purple-800", "打卡": "bg-sky-100 text-sky-800", "自然": "bg-emerald-100 text-emerald-800", "放鬆": "bg-teal-100 text-teal-800" };
+      const mapStops = data.stops.filter(s => s.day === mapDay && s.lat && s.lng);
+      const fullRouteUrl = mapStops.length >= 2 ? `https://www.google.com/maps/dir/${mapStops.map(s => `${s.lat},${s.lng}`).join("/")}` : "#";
+
+      return (
+        <div className="min-h-screen pb-16">
+          <header className="bg-gradient-to-r from-[#8e354a] to-[#b54d66] text-white shadow-md sticky top-0 z-30">
+            <div className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg sm:text-xl font-bold">🇹🇼 台北4日閨蜜旅 Planner</h1>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-white/20 font-medium">{syncStatus}</span>
+                </div>
+                <p className="text-xs sm:text-sm text-rose-100">2027-02-25 (四) – 02-28 (日) · 住西門町捷絲旅 · MK / 02 / SO · 唔睇日落</p>
+              </div>
+              <button onClick={fetchCloud} className="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-semibold">🔄 手動同步</button>
+            </div>
+            <div className="bg-white/95 border-b border-rose-100 text-gray-800">
+              <div className="max-w-5xl mx-auto px-4 py-2 flex gap-2 overflow-x-auto no-scrollbar">
+                {[
+                  ["itinerary", `📅 行程 (${data.stops.length})`],
+                  ["wishlist", `🛍️ 心願清單 (${data.wishlist.length})`],
+                  ["checklist", "✅ 清單"],
+                  ["splitbill", "💸 分帳"],
+                  ["notes", "📝 筆記"],
+                  ["maps", "🗺️ 地圖"]
+                ].map(([k, label]) => (
+                  <button key={k} onClick={() => setTab(k)} className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition ${tab === k ? "bg-[#9d3b52] text-white" : "bg-white text-[#6b4c54] border border-[#eedce0]"}`}>{label}</button>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+            <section className="bg-white rounded-xl border border-rose-100 shadow-sm overflow-hidden">
+              <button onClick={() => setShowBooking(!showBooking)} className="w-full px-4 py-2.5 flex justify-between items-center bg-rose-50/60 text-sm font-semibold text-[#8e354a]">
+                <span>✈️ 已訂購 & 待訂項目摘要</span>
+                <span className="text-xs">{showBooking ? "收起 ▲" : "展開 ▼"}</span>
+              </button>
+              {showBooking && (
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm border-t border-rose-100">
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-emerald-900">✅ 已訂購：Trip.com 機票＋酒店（HK$10,235，MK 已付）</div>
+                    <div>去程 HX252 (09:00→10:45)｜回程 HX261 (19:20→21:25)｜捷絲旅西門町三人房包早餐</div>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-amber-900">⏳ 未訂：Day 2 Trip.com 套票 E 九份十分團（3人 US$58.40）</div>
+                    <div>13:15 台北車站 M3 集合 → 20:30 饒河夜市解散。<a href="https://www.trip.com/things-to-do/detail/103348246/?locale=en-US" target="_blank" className="underline font-semibold">產品頁 ↗</a></div>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {tab === "itinerary" && (
+              <section className="space-y-4">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[[0,"全部 (4日)"],[1,"Day 1 (2/25 四)"],[2,"Day 2 (2/26 五)"],[3,"Day 3 (2/27 六)"],[4,"Day 4 (2/28 日)"]].map(([d, label]) => (
+                      <button key={d} onClick={() => setDayFilter(d)} className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold ${dayFilter === d ? "bg-[#8e354a] text-white" : "bg-white border border-rose-200 text-gray-700"}`}>{label}</button>
+                    ))}
+                  </div>
+                  <button onClick={() => setStopModal({ day: dayFilter || 1, time: "", name: "", area: "", cat: "購物", duration: 60, must: false, notes: "" })} className="px-3.5 py-1.5 rounded-lg bg-[#8e354a] text-white text-xs sm:text-sm font-semibold">+ 新增行程站</button>
+                </div>
+                {(dayFilter === 0 || dayFilter === 1) && (
+                  <div className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs sm:text-sm text-sky-900">
+                    <strong>🚆 Day 1 交通：</strong>桃園機場 A13 → 機捷普通車 → A18 華泰名品城（約 NT$35 / 20分鐘）；Outlet → 台北車站搭高鐵 A18（約 20分鐘 / NT$160）。
+                  </div>
+                )}
+                <div className="space-y-3">
+                  {data.stops.filter(s => dayFilter === 0 || s.day === dayFilter).map(s => (
+                    <div key={s.id} className="bg-white rounded-xl border border-rose-100 p-4 shadow-sm">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <div className="space-y-1 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded bg-[#8e354a] text-white text-xs font-bold">Day {s.day}</span>
+                            <span className="text-xs font-semibold text-gray-500">{s.time || "—"}</span>
+                            <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700 text-xs">{s.area}</span>
+                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${catColors[s.cat] || "bg-gray-100"}`}>{s.cat}</span>
+                            {s.duration > 0 && <span className="text-xs text-gray-500">⏱ {s.duration} 分鐘</span>}
+                            <button onClick={() => saveCloud({ ...data, stops: data.stops.map(x => x.id === s.id ? { ...x, must: !x.must } : x) })} className={`text-sm ${s.must ? "text-amber-500" : "text-gray-300"}`}>{s.must ? "★ 必去" : "☆"}</button>
+                          </div>
+                          <h3 className="font-bold text-base text-gray-900">{s.name}</h3>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button onClick={() => moveStop(s.id, -1)} className="px-2 py-1 rounded border text-xs">↑</button>
+                          <button onClick={() => moveStop(s.id, 1)} className="px-2 py-1 rounded border text-xs">↓</button>
+                          <button onClick={() => setStopModal(s)} className="px-2.5 py-1 rounded border border-rose-200 text-xs text-[#8e354a]">編輯</button>
+                          <button onClick={() => confirm("確定刪除？") && saveCloud({ ...data, stops: data.stops.filter(x => x.id !== s.id) })} className="px-2 py-1 rounded border border-red-200 text-xs text-red-600">刪除</button>
+                        </div>
+                      </div>
+                      {s.notes && <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed">{s.notes}</p>}
+                      {s.link && <a href={s.link} target="_blank" className="inline-block mt-2 text-xs font-semibold text-[#8e354a] underline">相關連結 ↗</a>}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tab === "wishlist" && (
+              <section className="space-y-4">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <div className="flex flex-wrap gap-2 flex-1">
+                    <input value={wishQuery} onChange={e => setWishQuery(e.target.value)} placeholder="搜尋店名、地區或手信..." className="px-3 py-1.5 rounded-lg border border-rose-200 text-sm bg-white w-full sm:w-64" />
+                    <select value={wishCat} onChange={e => setWishCat(e.target.value)} className="px-3 py-1.5 rounded-lg border border-rose-200 text-sm bg-white">
+                      <option value="ALL">全部分類</option><option value="購物">購物</option><option value="美食">美食</option><option value="文青">文青</option>
+                    </select>
+                  </div>
+                  <button onClick={() => setWishModal({ name: "", area: "", cat: "購物", notes: "", idx: null })} className="px-3.5 py-1.5 rounded-lg bg-[#8e354a] text-white text-xs sm:text-sm font-semibold">+ 新增心願</button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {data.wishlist.map((w, idx) => ({ ...w, idx })).filter(w => (wishCat === "ALL" || w.cat === wishCat) && (w.name.includes(wishQuery) || w.area.includes(wishQuery) || w.notes.includes(wishQuery))).map(w => (
+                    <div key={w.idx} className="bg-white rounded-xl border border-rose-100 p-4 shadow-sm">
+                      <div className="flex justify-between gap-2">
+                        <h3 className="font-bold text-sm sm:text-base">{w.name}</h3>
+                        <div className="flex gap-1 shrink-0">
+                          <button onClick={() => setWishModal({ ...w })} className="text-xs text-[#8e354a] px-2 py-0.5 rounded border border-rose-200">編輯</button>
+                          <button onClick={() => confirm("確定刪除？") && saveCloud({ ...data, wishlist: data.wishlist.filter((_, i) => i !== w.idx) })} className="text-xs text-red-600 px-2 py-0.5 rounded border border-red-200">刪除</button>
+                        </div>
+                      </div>
+                      <div className="flex gap-1.5 mt-1">
+                        <span className="px-2 py-0.5 rounded bg-gray-100 text-xs">{w.area}</span>
+                        <span className="px-2 py-0.5 rounded bg-rose-50 text-[#8e354a] text-xs">{w.cat}</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-gray-600 mt-2">{w.notes}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tab === "checklist" && (
+              <section className="space-y-4">
+                <div className="bg-white rounded-xl border border-rose-100 p-4 shadow-sm space-y-3">
+                  <div className="flex justify-between font-bold text-sm">
+                    <span>出發前清單</span>
+                    <span className="text-[#8e354a]">{data.checklist.filter(c => c.done).length} / {data.checklist.length} 完成</span>
+                  </div>
+                  <form onSubmit={e => { e.preventDefault(); if (!newCheck.trim()) return; saveCloud({ ...data, checklist: [...data.checklist, { text: newCheck.trim(), done: false }] }); setNewCheck(""); }} className="flex gap-2">
+                    <input value={newCheck} onChange={e => setNewCheck(e.target.value)} placeholder="新增待辦事項..." className="flex-1 px-3 py-1.5 rounded-lg border border-rose-200 text-sm" />
+                    <button type="submit" className="px-4 py-1.5 rounded-lg bg-[#8e354a] text-white text-sm font-semibold">新增</button>
+                  </form>
+                </div>
+                <div className="space-y-2">
+                  {data.checklist.map((c, idx) => (
+                    <div key={idx} className="bg-white rounded-xl border border-rose-100 p-3.5 shadow-sm flex items-center justify-between gap-3">
+                      <label className="flex items-start gap-3 cursor-pointer flex-1">
+                        <input type="checkbox" checked={c.done} onChange={() => saveCloud({ ...data, checklist: data.checklist.map((x, i) => i === idx ? { ...x, done: !x.done } : x) })} className="mt-1 w-4 h-4 accent-[#8e354a]" />
+                        <span className={`text-sm ${c.done ? "line-through text-gray-400" : "text-gray-800 font-medium"}`}>{c.text}</span>
+                      </label>
+                      <button onClick={() => saveCloud({ ...data, checklist: data.checklist.filter((_, i) => i !== idx) })} className="text-xs text-red-500">刪除</button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tab === "splitbill" && (
+              <section className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[["🇭🇰 HKD 結算（分開計）", "HK$", hkdSettle, "border-rose-200 text-[#8e354a]"], ["🇹🇼 NT$ 結算（分開計）", "NT$", twdSettle, "border-amber-200 text-amber-800"]].map(([title, sym, st, cls]) => (
+                    <div key={title} className={`bg-white rounded-xl border p-4 shadow-sm space-y-2 ${cls.split(" ")[0]}`}>
+                      <div className="flex justify-between font-bold text-sm">
+                        <span className={cls.split(" ")[1]}>{title}</span>
+                        <span>總額 {sym}{st.total.toLocaleString()}</span>
+                      </div>
+                      <div className="text-xs text-gray-700 space-y-0.5">
+                        {["MK","02","SO"].map(m => <div key={m}>{m}：已付 {sym}{st.paid[m].toLocaleString()} / 應付 {sym}{st.owed[m].toLocaleString()}</div>)}
+                      </div>
+                      <div className="pt-2 border-t text-xs sm:text-sm font-semibold text-emerald-800">
+                        {st.transfers.length ? st.transfers.map((t, i) => <div key={i}>👉 {t}</div>) : <span className="text-gray-400 font-normal">暫時已清數</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <form onSubmit={e => {
+                  e.preventDefault();
+                  const amt = parseFloat(expForm.amount);
+                  if (!expForm.title || !amt) return;
+                  let shares = {};
+                  if (expForm.mode === "equal") {
+                    const base = Math.floor((amt * 100) / 3) / 100;
+                    const rem = Math.round((amt - base * 3) * 100) / 100;
+                    shares = { MK: +(base + rem).toFixed(2), "02": base, SO: base };
+                  } else {
+                    const sum = (+expForm.MK) + (+expForm["02"]) + (+expForm.SO);
+                    if (Math.abs(sum - amt) > 0.05) { alert("自訂份額總和必須等於總金額！"); return; }
+                    shares = { MK: +expForm.MK, "02": +expForm["02"], SO: +expForm.SO };
+                  }
+                  saveCloud({ ...data, expenses: [{ id: "exp-" + Date.now(), title: expForm.title, currency: expForm.currency, amount: amt, payer: expForm.payer, shares }, ...data.expenses] });
+                  setExpForm({ ...expForm, title: "", amount: "" });
+                }} className="bg-white rounded-xl border border-rose-100 p-4 shadow-sm space-y-3 text-sm">
+                  <div className="font-bold">+ 新增支出</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input value={expForm.title} onChange={e => setExpForm({ ...expForm, title: e.target.value })} placeholder="項目名稱" className="sm:col-span-2 px-3 py-1.5 rounded-lg border border-rose-200" required />
+                    <select value={expForm.currency} onChange={e => setExpForm({ ...expForm, currency: e.target.value })} className="px-3 py-1.5 rounded-lg border border-rose-200 bg-white"><option value="NT$">NT$</option><option value="HKD">HKD</option></select>
+                    <input type="number" step="0.01" value={expForm.amount} onChange={e => setExpForm({ ...expForm, amount: e.target.value })} placeholder="金額" className="px-3 py-1.5 rounded-lg border border-rose-200" required />
+                  </div>
+                  <div className="flex flex-wrap gap-3 items-center">
+                    <select value={expForm.payer} onChange={e => setExpForm({ ...expForm, payer: e.target.value })} className="px-2.5 py-1 rounded border border-rose-200 bg-white"><option value="MK">付款人：MK</option><option value="02">付款人：02</option><option value="SO">付款人：SO</option></select>
+                    <select value={expForm.mode} onChange={e => setExpForm({ ...expForm, mode: e.target.value })} className="px-2.5 py-1 rounded border border-rose-200 bg-white"><option value="equal">三人均分</option><option value="custom">自訂份額</option></select>
+                    <button type="submit" className="px-4 py-1.5 rounded-lg bg-[#8e354a] text-white font-semibold">加入分帳</button>
+                  </div>
+                  {expForm.mode === "custom" && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {["MK","02","SO"].map(m => <input key={m} type="number" step="0.01" placeholder={`${m} 份額`} value={expForm[m]} onChange={e => setExpForm({ ...expForm, [m]: e.target.value })} className="px-2 py-1 rounded border border-rose-200" />)}
+                    </div>
+                  )}
+                </form>
+                <div className="space-y-2">
+                  {data.expenses.map(e => (
+                    <div key={e.id} className="bg-white rounded-xl border border-rose-100 p-3.5 shadow-sm flex justify-between items-center">
+                      <div>
+                        <div className="font-bold text-sm">{e.title}</div>
+                        <div className="text-xs text-gray-500">付款人：{e.payer} · MK({e.shares.MK}) / 02({e.shares["02"]}) / SO({e.shares.SO})</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-bold text-sm text-[#8e354a]">{e.currency === "HKD" ? "HK$" : "NT$"}{e.amount.toLocaleString()}</span>
+                        <button onClick={() => saveCloud({ ...data, expenses: data.expenses.filter(x => x.id !== e.id) })} className="text-xs text-red-500">刪除</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tab === "notes" && (
+              <section className="bg-white rounded-xl border border-rose-100 p-4 shadow-sm space-y-2">
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold text-base">📝 旅遊貼士與自由筆記</h2>
+                  <button onClick={() => saveCloud(data)} className="px-3 py-1 rounded-lg bg-[#8e354a] text-white text-xs font-semibold">儲存筆記</button>
+                </div>
+                <textarea rows="16" value={data.notes} onChange={e => setData({ ...data, notes: e.target.value })} className="w-full p-3 rounded-lg border border-rose-200 text-sm leading-relaxed" />
+              </section>
+            )}
+
+            {tab === "maps" && (
+              <section className="space-y-4">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[1,2,3,4].map(d => (
+                      <button key={d} onClick={() => setMapDay(d)} className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold ${mapDay === d ? "bg-[#8e354a] text-white" : "bg-white border border-rose-200 text-gray-700"}`}>Day {d}</button>
+                    ))}
+                  </div>
+                  {mapStops.length >= 2 && <a href={fullRouteUrl} target="_blank" className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold">🧭 開啟當日 Google Maps 完整路線 ↗</a>}
+                </div>
+                <div ref={mapRef} className="w-full h-[380px] sm:h-[440px] border border-rose-200 shadow-sm rounded-xl"></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {mapStops.map((s, i) => (
+                    <div key={s.id} className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-rose-100 text-xs sm:text-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-full bg-[#8e354a] text-white font-bold flex items-center justify-center text-xs">{i + 1}</span>
+                        <div><div className="font-semibold">{s.name}</div><div className="text-xs text-gray-500">{s.time || "—"} · {s.area}</div></div>
+                      </div>
+                      <a href={`https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`} target="_blank" className="text-xs font-semibold text-[#8e354a] underline">導航 ↗</a>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </main>
+
+          {stopModal && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+              <form onSubmit={e => {
+                e.preventDefault();
+                const nextStops = stopModal.id ? data.stops.map(x => x.id === stopModal.id ? stopModal : x) : [...data.stops, { ...stopModal, id: "stop-" + Date.now() }];
+                saveCloud({ ...data, stops: nextStops });
+                setStopModal(null);
+              }} className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 text-sm">
+                <h3 className="font-bold text-lg">{stopModal.id ? "編輯行程站" : "新增行程站"}</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={stopModal.day} onChange={e => setStopModal({ ...stopModal, day: +e.target.value })} className="px-3 py-1.5 rounded border"><option value={1}>Day 1</option><option value={2}>Day 2</option><option value={3}>Day 3</option><option value={4}>Day 4</option></select>
+                  <input value={stopModal.time} onChange={e => setStopModal({ ...stopModal, time: e.target.value })} placeholder="時間" className="px-3 py-1.5 rounded border" />
+                </div>
+                <input required value={stopModal.name} onChange={e => setStopModal({ ...stopModal, name: e.target.value })} placeholder="站名 *" className="w-full px-3 py-1.5 rounded border" />
+                <div className="grid grid-cols-3 gap-2">
+                  <input value={stopModal.area} onChange={e => setStopModal({ ...stopModal, area: e.target.value })} placeholder="地區" className="px-3 py-1.5 rounded border" />
+                  <select value={stopModal.cat} onChange={e => setStopModal({ ...stopModal, cat: e.target.value })} className="px-3 py-1.5 rounded border"><option>購物</option><option>美食</option><option>文青</option><option>打卡</option><option>自然</option><option>放鬆</option></select>
+                  <input type="number" value={stopModal.duration} onChange={e => setStopModal({ ...stopModal, duration: +e.target.value })} placeholder="分鐘" className="px-3 py-1.5 rounded border" />
+                </div>
+                <textarea rows="3" value={stopModal.notes} onChange={e => setStopModal({ ...stopModal, notes: e.target.value })} placeholder="備註" className="w-full px-3 py-1.5 rounded border" />
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setStopModal(null)} className="px-4 py-1.5 rounded border">取消</button>
+                  <button type="submit" className="px-4 py-1.5 rounded bg-[#8e354a] text-white font-semibold">儲存</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {wishModal && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+              <form onSubmit={e => {
+                e.preventDefault();
+                const item = { name: wishModal.name, area: wishModal.area || "台北", cat: wishModal.cat, notes: wishModal.notes };
+                const next = wishModal.idx !== null ? data.wishlist.map((w, i) => i === wishModal.idx ? item : w) : [item, ...data.wishlist];
+                saveCloud({ ...data, wishlist: next });
+                setWishModal(null);
+              }} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 text-sm">
+                <h3 className="font-bold text-lg">心願清單項目</h3>
+                <input required value={wishModal.name} onChange={e => setWishModal({ ...wishModal, name: e.target.value })} placeholder="名稱 *" className="w-full px-3 py-1.5 rounded border" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={wishModal.area} onChange={e => setWishModal({ ...wishModal, area: e.target.value })} placeholder="地區" className="px-3 py-1.5 rounded border" />
+                  <select value={wishModal.cat} onChange={e => setWishModal({ ...wishModal, cat: e.target.value })} className="px-3 py-1.5 rounded border"><option>購物</option><option>美食</option><option>文青</option></select>
+                </div>
+                <textarea rows="3" value={wishModal.notes} onChange={e => setWishModal({ ...wishModal, notes: e.target.value })} placeholder="備註" className="w-full px-3 py-1.5 rounded border" />
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setWishModal(null)} className="px-4 py-1.5 rounded border">取消</button>
+                  <button type="submit" className="px-4 py-1.5 rounded bg-[#8e354a] text-white font-semibold">儲存</button>
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
